@@ -7,6 +7,7 @@ let latest,guestPeer,serial=0
 const peers=new Map(), requests=new Map()
 export function configure(onState,onError){notifyState=onState;notifyError=onError}
 export function canResume(){return !!sessionStorage.getItem(hostKey)}
+export function connected(){return guestChannel?.readyState==='open'}
 export function hosting(){return !!game}
 function persist(){sessionStorage.setItem(hostKey,JSON.stringify({game,table}))}
 function hostView(){return {code:table,state:view(game,0)}}

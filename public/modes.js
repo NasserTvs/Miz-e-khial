@@ -2,7 +2,7 @@ let nearbyGame=null,playMode=null,scanStream=null,scanGeneration=0,pairGeneratio
 const onlineEndpoint=location.hostname==='nassertvs.github.io'?'https://stozhit-mah-khial.leapingknack64.chatgpt.site/api/game':'/api/game'
 async function nearby(){
   if(!nearbyGame){
-    nearbyGame=await import('./nearby.mjs?v=9')
+    nearbyGame=await import('./nearby.mjs?v=10')
     nearbyGame.configure(s=>{if(playMode==='local'&&state)receive(s)},notify)
   }
   return nearbyGame
@@ -21,7 +21,7 @@ async function chooseLocal(offer=''){
   if($('#nearResume'))$('#nearResume').onclick=()=>enterLocal(lan.resume())
   $('#nearJoin').onclick=()=>{const v=name();if(v)guestPair(v,offer)}
 }
-function enterLocal(d){playMode='local';session={code:d.code,local:true};signature='';modal.close();receive(d.state)}
+function enterLocal(d){playMode='local';session={code:d.code,local:true,host:d.state.me===0,name:d.state.players[d.state.me].name};rememberSeat();signature='';modal.close();receive(d.state)}
 function stopScan(){scanGeneration++;scanStream?.getTracks().forEach(t=>t.stop());scanStream=null}
 function endPair(){pairGeneration++;stopScan()}
 const loadedScripts=new Map()
@@ -93,7 +93,7 @@ async function hostPair(){
       const button=ev.currentTarget;button.disabled=true
       try{
         const d=await serverApi({action:'create',name:state.players[0].name})
-        playMode='online';session={code:d.code,token:d.token};localStorage.setItem('khial.session',JSON.stringify(session))
+        playMode='online';session={code:d.code,token:d.token};rememberSeat();localStorage.setItem('khial.session',JSON.stringify(session))
         signature='';receive(d.state);await onlineInvitation()
       }catch{notify('اتصال به سرور ممکن نشد. دوباره تلاش کن.');button.disabled=false}
     }
