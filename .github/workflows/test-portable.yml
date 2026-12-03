@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install playwright
+      - run: python .github/tests/check-peer.py
   emulator:
     runs-on: ubuntu-latest
     timeout-minutes: 18
@@ -16,8 +22,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download android-build-2 -p '*.apk' -D current
-          gh release download offline-56bfa034 -p '*.apk' -D original
+          gh release download android-build-3 -p '*.apk' -D current
+          gh release download android-build-2 -p '*.apk' -D original
           sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
