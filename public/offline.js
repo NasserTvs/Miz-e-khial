@@ -1,7 +1,7 @@
 (() => {
   const button = document.getElementById('prepareOffline')
   const status = document.getElementById('offlineStatus')
-  const workerURL = new URL('./offline-sw.js?v=5', location.href).href
+  const workerURL = new URL('./offline-sw.js?v=6', location.href).href
   const supported = 'serviceWorker' in navigator && 'caches' in window
   function ready() {
     button.disabled = true
@@ -16,7 +16,7 @@
   async function check() {
     const reg = await navigator.serviceWorker.getRegistration(location.href)
     if (reg?.active?.scriptURL === workerURL && reg.active.state === 'activated' &&
-        await caches.has('khial-local-v5:' + new URL('./', location.href).pathname)) ready()
+        await caches.has('khial-local-v6:' + new URL('./', location.href).pathname)) ready()
   }
   let failedFile = ''
   navigator.serviceWorker.addEventListener('message', event => {

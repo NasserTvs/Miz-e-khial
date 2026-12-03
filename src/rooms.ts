@@ -1,5 +1,5 @@
 import {env} from 'cloudflare:workers'
-import {act,create,join,view,requireRule} from './game.mjs'
+import {advanceClock,act,create,join,view,requireRule} from './game.mjs'
 function headers(req: Request){
   const h=new Headers({'Cache-Control':'no-store','Vary':'Origin'})
   if(req.headers.get('Origin')==='https://nassertvs.github.io'){
@@ -32,8 +32,10 @@ export async function POST(req:Request){
       const token=b.action==='join'?join(g,b.name):b.token
       const i=g.players.findIndex((p:{token:string})=>p.token===token)
       requireRule(i>=0,'این دستگاه به میز وارد نشده است.')
-      if(b.action==='state')return json({state:view(g,i)})
-      if(b.action!=='join')act(g,i,b)
+      const previousPhase=g.phase
+      const advanced=advanceClock(g)
+      if(!advanced&&b.action==='state')return json({state:view(g,i)})
+      if(previousPhase===g.phase&&b.action!=='join'&&b.action!=='state')act(g,i,b)
       const saved=await db.prepare('UPDATE rooms SET body=?,version=version+1,expires=? WHERE code=? AND version=?').bind(JSON.stringify(g),expires,b.code,r!.version).run()
       if(saved.meta.changes)return json({code:b.code,token,state:view(g,i)})
     }
