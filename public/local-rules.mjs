@@ -17,7 +17,7 @@ export function join(g,name){
 }
 function draw(g){if(!g.deck.length){g.deck=shuffle(g.discard);g.discard=[]}return g.deck.pop()}
 function begin(g){
-  g.phase='clue';g.clue='';g.picks={};g.votes={};g.board=[];g.gains=[]
+  g.deadline=Date.now()+170000;g.autoPicks=[];g.phase='clue';g.clue='';g.picks={};g.votes={};g.board=[];g.gains=[]
   for(const p of g.players)while(p.hand.length<5)p.hand.push(draw(g))
 }
 function moveCard(g,i,id){
@@ -36,6 +36,32 @@ function score(g){
   })
   g.players.forEach((p,i)=>p.score+=g.gains[i]);g.phase='result'
 }
+function finishClue(g,card,clue,now){
+  moveCard(g,g.narrator,card);g.clue=clue
+  g.phase=g.players.length===2?'vote':'submit'
+  g.deadline=g.phase==='submit'?now+135000:null
+  if(g.phase==='vote')g.board=shuffle([card,draw(g),draw(g)])
+}
+function randomCard(g,i){
+  const hand=g.players[i].hand
+  return hand[Math.floor(Math.random()*hand.length)]
+}
+export function advanceClock(g,now=Date.now()){
+  if(g.phase!=='clue'&&g.phase!=='submit')return false
+  if(!g.deadline){g.deadline=now+(g.phase==='clue'?170000:135000);g.autoPicks??=[];return true}
+  if(now<g.deadline)return false
+  if(g.phase==='clue'){
+    g.autoPicks.push(g.narrator)
+    finishClue(g,randomCard(g,g.narrator),'',g.deadline)
+    advanceClock(g,now)
+  }else{
+    g.players.forEach((p,i)=>{
+      if(!(i in g.picks)){moveCard(g,i,randomCard(g,i));g.autoPicks.push(i)}
+    })
+    g.board=shuffle(Object.values(g.picks));g.phase='vote';g.deadline=null
+  }
+  return true
+}
 export function act(g,i,b){
   const host=i===0, narrator=i===g.narrator
   requireRule(i>=0,'ورود دوباره لازم است.')
@@ -48,12 +74,11 @@ export function act(g,i,b){
   if(b.action==='clue'){
     requireRule(g.phase==='clue'&&narrator,'اکنون نوبت قصه‌گو است.')
     requireRule(typeof b.clue==='string'&&b.clue.trim().length>=1&&b.clue.trim().length<=100,'سرنخ را در یک تا صد حرف بنویسید.')
-    moveCard(g,i,b.card);g.clue=b.clue.trim();g.phase=g.players.length===2?'vote':'submit'
-    if(g.phase==='vote')g.board=shuffle([b.card,draw(g),draw(g)])
+    finishClue(g,b.card,b.clue.trim(),Date.now())
   }else if(b.action==='submit'){
     requireRule(g.phase==='submit'&&!narrator&&!(i in g.picks),'انتخاب کارت در این مرحله ممکن نیست.')
     moveCard(g,i,b.card)
-    if(Object.keys(g.picks).length===g.players.length){g.board=shuffle(Object.values(g.picks));g.phase='vote'}
+    if(Object.keys(g.picks).length===g.players.length){g.board=shuffle(Object.values(g.picks));g.phase='vote';g.deadline=null}
   }else if(b.action==='vote'){
     requireRule(g.phase==='vote'&&!narrator&&!(i in g.votes)&&g.board.includes(b.card)&&b.card!==g.picks[i],'این رأی قابل ثبت نیست.')
     g.votes[i]=b.card
@@ -66,7 +91,7 @@ export function act(g,i,b){
 }
 export function view(g,i){
   const reveal=['result','end'].includes(g.phase)
-  return {edition:g.edition??1,me:i,phase:g.phase,round:g.round,narrator:g.narrator,clue:g.clue,hand:g.players[i].hand,board:g.board||[],own:g.picks?.[i],voted:i in (g.votes||{}),
+  return {deadline:g.deadline||null,clockNow:g.deadline?Date.now():null,autoPicked:g.autoPicks?.includes(i)||false,edition:g.edition??1,me:i,phase:g.phase,round:g.round,narrator:g.narrator,clue:g.clue,hand:g.players[i].hand,board:g.board||[],own:g.picks?.[i],voted:i in (g.votes||{}),
     players:g.players.map((p,k)=>({name:p.name,score:p.score,ready:g.phase==='vote'?k===g.narrator||k in g.votes:k in (g.picks||{}),gain:reveal?g.gains[k]:0})),
     answer:reveal?g.picks[g.narrator]:undefined,
     reveal:reveal?g.board.map(card=>({

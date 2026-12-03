@@ -1,4 +1,4 @@
-import {create, join, act, view} from './local-rules.mjs?v=6'
+import {create, join, act, view, advanceClock} from './local-rules.mjs?v=7'
 
 const hostKey='khial.nearby.host.v1'
 const ticketPrefix='khial2.'
@@ -10,18 +10,27 @@ export function canResume(){return !!sessionStorage.getItem(hostKey)}
 export function connected(){return guestChannel?.readyState==='open'}
 export function hosting(){return !!game}
 function persist(){sessionStorage.setItem(hostKey,JSON.stringify({game,table}))}
+let clockTimer
+function checkClock(){
+  if(game&&advanceClock(game)){refresh();return true}
+  return false
+}
+function scheduleClock(){
+  clearTimeout(clockTimer)
+  if(game?.deadline)clockTimer=setTimeout(()=>{if(!checkClock())scheduleClock()},Math.max(1,game.deadline-Date.now()))
+}
 function hostView(){return {code:table,state:view(game,0)}}
 export function start(name){const next=create(name);shutdown();game=next;table=crypto.randomUUID();persist();return hostView()}
-export function resume(){const saved=JSON.parse(sessionStorage.getItem(hostKey));game=saved.game;table=saved.table;return hostView()}
+export function resume(){const saved=JSON.parse(sessionStorage.getItem(hostKey));game=saved.game;table=saved.table;advanceClock(game);persist();scheduleClock();return hostView()}
 export function shutdown(){
-  cancelOffer();guestPeer?.close();guestPeer=null;guestChannel=null
+  clearTimeout(clockTimer);cancelOffer();guestPeer?.close();guestPeer=null;guestChannel=null
   for(const {pc} of peers.values())pc.close()
   peers.clear();game=null;latest=null
   for(const x of requests.values()){clearTimeout(x.timer);x.reject(Error('اتصال بسته شد.'))}requests.clear()
 }
 function send(ch,msg){if(ch.readyState==='open')ch.send(JSON.stringify(msg))}
 function refresh(){
-  persist()
+  persist();scheduleClock()
   for(const [i,{channel}] of peers)send(channel,{kind:'state',state:view(game,i)})
   notifyState(view(game,0))
 }
@@ -104,7 +113,7 @@ export async function invite(legacy=false){
         refresh();return
       }
       if(peers.get(index)?.channel!==ch||m.kind!=='act')return
-      act(game,index,m.body);send(ch,{kind:'reply',id:m.id,state:view(game,index)});refresh()
+      if(!checkClock())act(game,index,m.body);send(ch,{kind:'reply',id:m.id,state:view(game,index)});refresh()
     }catch(err){send(ch,{kind:index<0?'denied':'reply',id:m?.id,error:err.message})}
   }
   ch.onclose=()=>{if(index>0&&peers.get(index)?.channel===ch){peers.delete(index);notifyError('اتصال '+game.players[index].name+' قطع شد. با دعوت تازه می‌تواند برگردد.')}}
@@ -147,7 +156,7 @@ export async function connect(text,name,onWelcome){
   return ticket({kind:'answer',id:d.id,table,sdp},text.includes(ticketPrefix))
 }
 export async function action(body){
-  if(game){if(body.action!=='state'){act(game,0,body);refresh()}return hostView()}
+  if(game){if(!checkClock()&&body.action!=='state'){act(game,0,body);refresh()}return hostView()}
   if(guestChannel?.readyState!=='open')throw Error('اتصال به میزبان برقرار نیست.')
   if(body.action==='state')return {state:latest}
   const id=++serial
