@@ -1,0 +1,38 @@
+name: Publish signed portable game
+on:
+  push:
+    branches: [main]
+    paths: ['portable/approval.json']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: approval
+        run: |
+          echo "run=$(jq -er .run_id portable/approval.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        with:
+          name: portable-unsigned
+          run-id: ${{ steps.approval.outputs.run }}
+          github-token: ${{ github.token }}
+          path: build
+      - name: Verify signature, package identity and version before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          python3 portable/apk_signature.py assemble build/aligned.apk portable/approval.json build/Miz-e-Khial.apk
+          "$bt/apksigner" verify --verbose --print-certs build/Miz-e-Khial.apk > build/verified.txt
+          grep -F "$(sha256sum portable/android/release-cert.der | cut -d' ' -f1)" build/verified.txt
+          badging=$("$bt/aapt" dump badging build/Miz-e-Khial.apk)
+          grep -q "^package: name='io.github.nassertvs.mizekhial'" <<< "$badging"
+          unzip -Z1 build/Miz-e-Khial.apk | grep -E '^res/drawable-nodpi[^/]*/launcher.webp$'
+          code=$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" <<< "$badging")
+          previous=$(gh release list --limit 100 --json tagName --jq '.[].tagName' | sed -n 's/^android-build-\([0-9]*\)$/\1/p' | sort -nr | head -1)
+          [[ "$code" -gt "${previous:-1}" ]]
+          gh release create "android-build-$code" build/Miz-e-Khial.apk build/Miz-e-Khial-Web.zip --target "$GITHUB_SHA" --title "میز خیال | نسخهٔ اندروید $code" --notes "برای نصب، فایل APK را دریافت کنید. نخستین نسخهٔ دارای امضای ثابت، نسخهٔ ۱.۱ است."
