@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/test-portable.yml']
+    paths: ['.github/workflows/test-portable.yml', 'portable/android-test.sh']
 permissions:
   contents: read
 jobs:

@@ -4,11 +4,13 @@ app=io.github.nassertvs.mizekhial
 launch() {
   adb shell am start -W -n "$app/.GameActivity"
   for attempt in {1..25}; do
-    adb shell uiautomator dump /sdcard/game.xml >/dev/null
-    adb shell cat /sdcard/game.xml > /tmp/game-screen.xml
+    adb shell uiautomator dump /sdcard/game.xml >/dev/null || true
+    adb shell cat /sdcard/game.xml > /tmp/game-screen.xml 2>/dev/null || true
     if grep -q 'بازی حضوری' /tmp/game-screen.xml; then return; fi
     sleep 1
   done
+  head -c 10000 /tmp/game-screen.xml
+  adb logcat -d -s chromium AndroidRuntime | tail -40
   echo 'Offline home screen did not appear'
   exit 1
 }
