@@ -1,0 +1,28 @@
+name: Test Android offline installation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/test-portable.yml']
+permissions:
+  contents: read
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the actual release packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download android-build-2 -p '*.apk' -D current
+          gh release download offline-56bfa034 -p '*.apk' -D original
+          sudo chmod 666 /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: bash portable/android-test.sh
