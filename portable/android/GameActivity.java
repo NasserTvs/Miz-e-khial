@@ -16,12 +16,15 @@ public final class GameActivity extends Activity {
     private static final String ORIGIN = "https://appassets.androidplatform.net";
     private static final String GAME = ORIGIN + "/game.html";
     private PermissionRequest pendingCamera;
+    private LocalInvite invites;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         WebView web = new WebView(this);
         setContentView(web);
+        invites=new LocalInvite(web);
+        web.addJavascriptInterface(invites,"KhialLAN");
         web.getSettings().setJavaScriptEnabled(true);
         web.getSettings().setDomStorageEnabled(true);
         web.getSettings().setAllowFileAccess(false);
@@ -35,7 +38,7 @@ public final class GameActivity extends Activity {
                     }
                     return new WebResourceResponse("text/plain","UTF-8",404,"Not found",null,new ByteArrayInputStream(new byte[0]));
                 }
-                return super.shouldInterceptRequest(view,request);
+                return new WebResourceResponse("text/plain","UTF-8",403,"Forbidden",null,new ByteArrayInputStream(new byte[0]));
             }
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri url=request.getUrl();
@@ -65,6 +68,7 @@ public final class GameActivity extends Activity {
         });
         web.loadUrl(GAME);
     }
+    @Override protected void onDestroy() { invites.cancel(); super.onDestroy(); }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
         if(code==1 && pendingCamera!=null) {

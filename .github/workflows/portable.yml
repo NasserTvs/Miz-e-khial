@@ -26,7 +26,7 @@ jobs:
           if [[ ! -f "$sdk" || ! -x "$bt/d8" ]]; then
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
           fi
-          javac --release 8 -encoding UTF-8 -cp "$sdk" -d build/classes portable/android/GameActivity.java
+          javac --release 8 -encoding UTF-8 -cp "$sdk" -d build/classes portable/android/*.java
           jar cf build/classes.jar -C build/classes .
           "$bt/d8" --min-api 26 --lib "$sdk" --output build/dex build/classes.jar
           "$bt/aapt" package -f -M portable/android/AndroidManifest.xml -S portable/android/res -I "$sdk" -A build/assets -F build/unsigned.apk

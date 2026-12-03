@@ -51,26 +51,39 @@ async function gather(pc,description){
     return lines.join('\r\n')+'\r\n'
   }finally{pc.removeEventListener('icecandidate',record)}
 }
-async function ticket(data){
-  const bytes=new TextEncoder().encode(JSON.stringify(data))
+// Common data-channel SDP phrases have stable one-byte representations.
+// Literal escape bytes are escaped first so unknown SDP lines round-trip.
+const phrases=['v=0\r\no=- ',' IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\n','a=group:BUNDLE ','a=extmap-allow-mixed','a=msid-semantic: WMS','m=application ',' UDP/DTLS/SCTP webrtc-datachannel','c=IN IP4 ','a=candidate:','a=ice-ufrag:','a=ice-pwd:','a=ice-options:trickle','a=fingerprint:sha-256 ','a=setup:actpass','a=setup:active','a=mid:','a=sctp-port:5000','a=max-message-size:',' typ host',' generation 0',' network-cost ','a=end-of-candidates',' network-id ',' udp ',' ufrag ',' tcp ',' tcptype ','\r\n']
+function shrinkSDP(s){
+  s=s.replaceAll('~','~~').replace(/(a=fingerprint:sha-256 )((?:[a-fA-F0-9]{2}:){31}[a-fA-F0-9]{2})(?=\r)/g,(all,prefix,v)=>v===v.toUpperCase()?prefix+'~!'+btoa(String.fromCharCode(...v.split(':').map(n=>parseInt(n,16)))):all)
+  phrases.forEach((v,i)=>{s=s.replaceAll(v,'~'+String.fromCharCode(65+i))})
+  return s
+}
+function expandSDP(s){
+  return s.replace(/~(?:~|!([A-Za-z0-9+/]{43}=)|([A-Z\[\\]))/g,(_,hash,key)=>hash?Array.from(atob(hash),c=>c.charCodeAt(0).toString(16).padStart(2,'0').toUpperCase()).join(':'):key?phrases[key.charCodeAt(0)-65]:'~')
+}
+async function ticket(data,legacy=false){
+  const bytes=new TextEncoder().encode(JSON.stringify(legacy?data:[data.kind,data.id,data.table,shrinkSDP(data.sdp)]))
   const zipped=typeof CompressionStream==='function'
   const raw=zipped?new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer()):bytes
-  return ticketPrefix+(zipped?'z':'u')+btoa(String.fromCharCode(...raw)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
+  return (legacy?ticketPrefix:'K3.')+(zipped?'z':'u')+btoa(String.fromCharCode(...raw)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 }
 async function parse(text,kind){
   try{
     let input=text.trim()
     if(input.includes('#local='))input=input.slice(input.indexOf('#local=')+7)
-    if(!input.startsWith(ticketPrefix)||input.length>16000)throw Error()
-    const payload=input.slice(ticketPrefix.length),bytes=Uint8Array.from(atob(payload.slice(1).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
+    const compact=input.startsWith('K3.')
+    if((!compact&&!input.startsWith(ticketPrefix))||input.length>16000)throw Error()
+    const payload=input.slice(compact?3:ticketPrefix.length),bytes=Uint8Array.from(atob(payload.slice(1).replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
     const body=new Blob([bytes]).stream()
-    const data=await new Response(payload[0]==='z'?body.pipeThrough(new DecompressionStream('deflate')):body).json()
+    let data=await new Response(payload[0]==='z'?body.pipeThrough(new DecompressionStream('deflate')):body).json()
+    if(compact){const [kind,id,table,sdp]=data;data={kind,id,table,sdp:expandSDP(sdp)}}
     if(data.kind!==kind||typeof data.sdp!=='string'||typeof data.id!=='string'||typeof data.table!=='string')throw Error()
     return data
   }catch{throw Error('کد اتصال معتبر نیست. کد همین دعوت را دوباره اسکن یا جای‌گذاری کن.')}
 }
 export function cancelOffer(){waitingOffer?.pc.close();waitingOffer=null}
-export async function invite(){
+export async function invite(legacy=false){
   if(!game)throw Error('ابتدا میز حضوری بساز.')
   cancelOffer()
   const pc=newPC(),id=crypto.randomUUID(),ch=pc.createDataChannel('میز خیال')
@@ -96,8 +109,7 @@ export async function invite(){
   }
   ch.onclose=()=>{if(index>0&&peers.get(index)?.channel===ch){peers.delete(index);notifyError('اتصال '+game.players[index].name+' قطع شد. با دعوت تازه می‌تواند برگردد.')}}
   const sdp=await gather(pc,await pc.createOffer())
-  const url=new URL('game.html',location.href);url.hash='local='+await ticket({kind:'offer',id,table,sdp})
-  return url.href
+  return ticket({kind:'offer',id,table,sdp},legacy)
 }
 export async function accept(text){
   const d=await parse(text,'answer'),o=waitingOffer
@@ -132,7 +144,7 @@ export async function connect(text,name,onWelcome){
     pc.close()
     throw Error('هیچ‌کدام از دو مرورگر نشانی محلی اعلام نکرد. هر دو گوشی را به یک وای‌فای وصل کن، یا هات‌اسپات را روی گوشی دیگری روشن کن و پس از اتصال دستگاه‌ها دعوت تازه بساز.')
   }
-  return ticket({kind:'answer',id:d.id,table,sdp})
+  return ticket({kind:'answer',id:d.id,table,sdp},text.includes(ticketPrefix))
 }
 export async function action(body){
   if(game){if(body.action!=='state'){act(game,0,body);refresh()}return hostView()}
