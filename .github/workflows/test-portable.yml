@@ -22,8 +22,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download android-build-3 -p '*.apk' -D current
-          gh release download android-build-2 -p '*.apk' -D original
+          gh release download android-build-4 -p '*.apk' -D current
+          gh release download android-build-3 -p '*.apk' -D original
           sudo chmod 666 /dev/kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
