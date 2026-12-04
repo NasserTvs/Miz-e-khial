@@ -2,11 +2,15 @@
 set -euo pipefail
 app=io.github.nassertvs.mizekhial
 launch() {
+  adb shell am force-stop "$app"
   adb shell am start -W -n "$app/.GameActivity"
   for attempt in {1..25}; do
     adb shell uiautomator dump /sdcard/game.xml >/dev/null || true
     adb shell cat /sdcard/game.xml > /tmp/game-screen.xml 2>/dev/null || true
     if grep -q 'بازی حضوری' /tmp/game-screen.xml; then return; fi
+    if [[ "$attempt" == 8 ]] && grep -q 'package="com.google.android.apps.nexuslauncher"' /tmp/game-screen.xml; then
+      adb shell am start -W -n "$app/.GameActivity"
+    fi
     sleep 1
   done
   head -c 10000 /tmp/game-screen.xml
