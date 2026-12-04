@@ -106,7 +106,7 @@ let clockOffset=0,nextTick=0
 function receive(s){
   const {clockNow,...snapshot}=s
   if(clockNow)clockOffset=clockNow-Date.now()
-  const timedOut=state&&state.round===s.round&&!state.autoPicked&&s.autoPicked
+  const timedOut=state&&state.round===s.round&&((!state.autoPicked&&s.autoPicked)||(!state.autoVoted&&s.autoVoted))
   const sig=JSON.stringify(snapshot);if(signature===sig)return
   const fresh=!state||state.round!==s.round||state.phase!==s.phase
   if(timedOut&&!document.hidden)announceTimeout()
@@ -142,7 +142,8 @@ function render(){
   }
   if(s.phase==='end'){const best=Math.max(...s.players.map(p=>p.score));inner='<h2>پایان بازی</h2><p>'+(duo?'با هم '+fa(best/2)+' بار از چهار دور درست حدس زدید.':'برنده'+(s.players.filter(p=>p.score===best).length>1?'‌های مشترک':'')+' با '+fa(best)+' امتیاز '+s.players.filter(p=>p.score===best).map(p=>esc(p.name)).join(' و '))+'</p>'+(host?actionButton('replay','بازی دوباره'):'منتظر شروع دوباره توسط میزبان باشید.')}
   if(s.deadline)inner+='<p id="turnClock" role="timer" dir="rtl"></p>'
-  if(s.autoPicked)inner+='<p>پایان زمان · کارت شما به‌صورت تصادفی انتخاب شد.</p>'
+  if(s.autoVoted)inner+='<p>پایان زمان · رأی شما به‌صورت تصادفی ثبت شد.</p>'
+  else if(s.autoPicked)inner+='<p>پایان زمان · کارت شما به‌صورت تصادفی انتخاب شد.</p>'
   if(cards.length)inner+='<div class="grid">'+cards.map(id=>tile(id,(!canPick||s.phase==='vote'&&id===s.own?'disabled':'')+(id===chosen?' aria-pressed="true"':''),true)).join('')+'</div>'
   if(action)inner+='<div class="actions">'+actionButton(action,{clue:'ثبت کارت و سرنخ',submit:'ثبت کارت',vote:'ثبت رأی'}[action],chosen===null)+'</div>'
   if(['vote','result','submit','clue'].includes(s.phase)&&!(canPick&&s.phase!=='vote'))inner+='<details class="help"><summary>کارت‌های دست من</summary><div class="grid">'+s.hand.map(id=>tile(id,'disabled')).join('')+'</div></details>'
@@ -207,12 +208,12 @@ function updateClock(){
   const el=document.getElementById('turnClock')
   if(!state?.deadline||!el)return
   const left=Math.max(0,state.deadline-Date.now()-clockOffset)
-  const warning=state.phase==='clue'?20000:15000
+  const warning={clue:20000,submit:15000,vote:30000}[state.phase]
   const regular=left>warning
   const seconds=Math.ceil((regular?left-warning:left)/1000)
   const time=fa(Math.floor(seconds/60))+'٫'+String(seconds%60).padStart(2,'0').replace(/\d/g,n=>'۰۱۲۳۴۵۶۷۸۹'[n])
   el.textContent=(regular?'زمان باقی‌مانده':'فرصت نهایی')+' · '+time.replace('٫',':')
-  const picking=state.phase==='clue'?state.narrator===state.me:state.narrator!==state.me&&state.own===undefined
+  const picking=state.phase==='clue'?state.narrator===state.me:state.narrator!==state.me&&(state.phase==='vote'?!state.voted:state.own===undefined)
   if(!regular&&left>0&&picking&&!document.hidden&&performance.now()>=nextTick){
     nextTick=performance.now()+(left>7000?1000:left>3000?500:250)
     playCue('tick')
