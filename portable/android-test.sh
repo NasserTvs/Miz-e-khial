@@ -20,8 +20,8 @@ adb install original/Miz-e-Khial.apk
 launch
 adb install -r current/Miz-e-Khial.apk
 launch
-adb shell dumpsys package "$app" | grep 'versionName=1.3'
+adb shell dumpsys package "$app" | grep 'versionName=1.4'
 adb uninstall "$app"
 adb install current/Miz-e-Khial.apk
 launch
-echo 'Released APK launched offline after a 1.2 upgrade and a fresh install.'
+echo 'Released APK launched offline after a 1.3 upgrade and a fresh install.'
