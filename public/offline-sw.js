@@ -1,9 +1,9 @@
 const base = new URL('./', self.location.href)
-const cacheName = 'khial-local-v6:' + base.pathname
-const gameURL = new URL('game.html?v=12', base).href
+const cacheName = 'khial-local-v7:' + base.pathname
+const gameURL = new URL('game.html?v=13', base).href
 const files = [
-  'game.html?v=12', 'offline.js?v=6', 'modes.js?v=12', 'table.js?v=12', 'table.css?v=5',
-  'nearby.mjs?v=12', 'local-rules.mjs?v=7', 'qr-reader.js', 'qr-writer.js',
+  'game.html?v=13', 'offline.js?v=7', 'modes.js?v=13', 'table.js?v=13', 'table.css?v=5',
+  'nearby.mjs?v=13', 'local-rules.mjs?v=8', 'qr-reader.js', 'qr-writer.js',
   'fonts/Regular.ttf', 'fonts/Bold.ttf'
 ]
 for (let id = 0; id < 104; id++) {

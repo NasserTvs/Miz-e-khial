@@ -1,4 +1,4 @@
-import {create, join, act, view, advanceClock} from './local-rules.mjs?v=7'
+import {create, join, act, view, advanceClock} from './local-rules.mjs?v=8'
 
 const hostKey='khial.nearby.host.v1'
 const ticketPrefix='khial2.'
